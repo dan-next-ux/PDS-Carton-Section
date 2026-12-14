@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Carton Section Prototype — PDS</title>
+<meta name="claude:search" content="Interactive HTML prototype of the Carton table from the PDS packaging app, laid out to the PDS Figma Carton frame. It has a checkbox header that selects all rows, bulk-fill inputs under the Units and Carton Type column headers, a chevron per row that expands read-only dimension fields, and a carton type dropdown that auto-fills those dimensions and folds them into the dropdown's label once collapsed. Looks like a compact enterprise data-entry grid with blue bold values on white.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+  /* Values below come from the PDS Figma, Carton frame (node 902:35090). */
+  :root{
+    --value:#1558c0;          /* field values */
+    --heading:#333333;        /* column headings */
+    --title:#3a3a4a;          /* section title */
+    --muted:#5f6368;          /* option labels, units */
+    --text-primary:#1c252e;   /* editable dimension values and labels */
+    --row-border:rgba(145,158,171,0.2);
+    --field-border:#dadce0;
+    --bulk-bg:#f8f9fa;
+    --bulk-border:#eaebed;
+    --bulk-border-light:#f1f3f4;
+    --bulk-field-border:#999999;
+    --red:#c0392b;
+    --green:#1a7f42;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    padding:24px;
+    background:#fff;
+    font-family:"Azo Sans", azo-sans-web, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-weight:700;
+    color:var(--heading);
+  }
+  .page{max-width:1000px;}
+  .intro{
+    font-weight:400;
+    font-size:12px;
+    line-height:1.6;
+    color:var(--muted);
+    margin:0 0 16px;
+    max-width:944px;
+  }
+  .intro b{color:var(--heading);}
+  footer{font-weight:400;color:var(--muted);font-size:12px;margin-top:18px;}
+
+  /* ---- Section heading ---- */
+  .heading-wrap{padding:10px 0;}
+  .heading{
+    width:944px;
+    max-width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:3px;
+    background:#fbf9f9;
+    border-bottom:1px solid #e0e0e0;
+    border-radius:5px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .heading h2{margin:0;font-size:16px;font-weight:700;line-height:normal;color:var(--title);}
+  .heading-toggle{
+    width:21px;height:21px;border-radius:10.5px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px;line-height:11px;color:var(--title);
+    transition:transform .15s ease;
+  }
+  .heading.collapsed .heading-toggle{transform:rotate(-90deg);}
+
+  /* ---- Grid ---- */
+  .carton-grid{
+    display:grid;
+    grid-template-columns:32px auto 156px 372px minmax(0,1fr);
+    width:100%;
+    max-width:1000px;
+    font-size:12px;
+    line-height:normal;
+  }
+  .carton-grid.hidden{display:none;}
+  .rows{display:contents;}
+
+  /* Row 1: channel names */
+  .channel-name{padding:4px 0;color:var(--heading);}
+
+  /* Row 2: column headings */
+  .col-head{align-self:end;padding-bottom:5px;color:var(--heading);}
+  .col-head.channel{display:flex;align-items:flex-end;height:28.5px;width:357px;}
+  .col-head.channel .units-head{width:60px;flex:none;}
+
+  /* Row 3: bulk fill */
+  .bulk{background:var(--bulk-bg);border-bottom:1px solid var(--bulk-border-light);}
+  .bulk.option{border-bottom-width:2px;border-right:1px solid var(--bulk-border-light);}
+  .bulk.channel{
+    display:flex;align-items:center;gap:4px;
+    height:34px;padding:2px 2px 2px 0;
+    border-bottom:2px solid var(--bulk-border);
+  }
+  .bulk-input{
+    height:28px;
+    border:1px solid var(--bulk-field-border);
+    border-radius:4px;
+    background:transparent;
+    padding:0 8px;
+    font:inherit;
+    font-size:12px;
+    color:var(--value);
+  }
+  .bulk-input.units{width:56px;}
+  .bulk-input.carton.online{width:293px;}
+  .bulk-input.carton.retail{flex:1 0 0;min-width:0;margin-right:2px;}
+  select.bulk-input{
+    padding:0 28px 0 12px;
+    background:transparent url("assets/chevron-down.svg") no-repeat right 8px center / 16px 16px;
+    -webkit-appearance:none;appearance:none;
+    cursor:pointer;
+  }
+
+  /* Data rows */
+  .cell{border-bottom:1px solid var(--row-border);display:flex;align-items:center;}
+  .check-cell{justify-content:center;padding:0 8px 0 4px;}
+  .check-cell input{margin:1px 0 0;}
+  .chev-cell{padding:8px;}
+  .option-cell{font-size:11px;color:var(--muted);}
+  .channel-cell{gap:4px;padding:2px 4px 2px 0;min-width:0;}
+  .channel-cell.online{width:357px;}
+
+  input[type=checkbox]{
+    width:15px;height:15px;margin:0;cursor:pointer;accent-color:var(--value);
+  }
+
+  .chev-btn{
+    width:16px;height:16px;padding:0;border:none;background:none;cursor:pointer;
+    display:flex;transform:rotate(-90deg);transition:transform .15s ease;
+  }
+  .chev-btn.open{transform:none;}
+  .chev-btn img{display:block;}
+
+  /* Number input: 56 x 28, value then up/down chevrons */
+  .num{
+    width:56px;height:28px;flex:none;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:4px 4px 4px 8px;
+    background:#fff;
+    border:1px solid var(--field-border);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .num input{
+    flex:1;min-width:0;width:100%;
+    border:none;padding:0;margin:0;outline:none;background:transparent;
+    font:inherit;font-size:12px;color:var(--value);
+    -moz-appearance:textfield;
+    appearance:textfield;
+  }
+  .num input::-webkit-inner-spin-button,
+  .num input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+  .num:focus-within{border-color:var(--value);}
+  .stepper{
+    width:16px;height:16px;flex:none;padding:0;border:none;background:none;cursor:pointer;display:flex;
+  }
+  .stepper img{display:block;}
+
+  /* Dropdown: 28 tall, value left, chevron right */
+  .dropdown{
+    flex:1 0 0;min-width:0;
+    height:28px;
+    padding:0 28px 0 12px;
+    border:1px solid var(--field-border);
+    border-radius:6px;
+    background:#fff url("assets/chevron-down.svg") no-repeat right 8px center / 16px 16px;
+    -webkit-appearance:none;appearance:none;
+    font:inherit;font-size:12px;color:var(--value);
+    text-overflow:ellipsis;
+    cursor:pointer;
+  }
+  .dropdown:focus, .bulk-input:focus{outline:none;border-color:var(--value);}
+
+
+  /* Expanded dimensions (Figma node 900:34493): sit under each channel's Carton Type
+     dropdown — 61px in from the cell, ending where the dropdown ends. */
+  .dims-spacer{grid-column:1 / 4;border-bottom:1px solid var(--row-border);}
+  .dims{
+    display:flex;flex-direction:column;justify-content:flex-start;gap:4px;
+    padding:2px 4px 2px 61px;
+    border-bottom:1px solid var(--row-border);
+    font-weight:400;
+  }
+  .dims.online{width:357px;}
+  .dims-fields{display:flex;gap:8px;}
+  .dim-field, .reason-field{flex:1 0 0;min-width:0;display:flex;flex-direction:column;}
+  .dims label{display:block;font-size:11px;line-height:normal;color:var(--text-primary);}
+  .dims label i{font-style:italic;color:var(--muted);}
+  .dims .num{width:100%;}
+  .dims .num input{font-weight:400;color:var(--text-primary);text-align:center;}
+  .dims .ro{
+    width:100%;height:28px;padding:0 8px;
+    border:1px solid var(--field-border);border-radius:6px;
+    background:var(--bulk-bg);
+    font:inherit;font-size:12px;color:var(--muted);text-align:center;
+    cursor:not-allowed;
+  }
+  .dims .reason-select{flex:none;width:100%;font-weight:400;color:var(--text-primary);}
+  .dims .reason-select.empty{color:var(--muted);}
+
+  .bulk-input.flash-ok{animation:flashOk .9s ease;}
+  .bulk-input.flash-bad{animation:flashBad .9s ease;}
+  @keyframes flashOk{25%{box-shadow:0 0 0 2px rgba(26,127,66,.45);}100%{box-shadow:0 0 0 2px rgba(26,127,66,0);}}
+  @keyframes flashBad{25%{box-shadow:0 0 0 2px rgba(192,57,43,.45);}100%{box-shadow:0 0 0 2px rgba(192,57,43,0);}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <p class="intro">
+    Prototype of the <b>Carton</b> grid from Packaging &amp; Presentation. Try it: tick the header checkbox to select every row, type a number under <b>Units</b> (the rows update as you type) or pick one under <b>Carton Type</b> to bulk-fill the selected rows in that column, click a row's chevron to expand its dimensions, and change a carton type to see the dimensions auto-fill (read-only). Non-standard types instead let you key in the dimensions, and some also ask for a <b>Reason</b>. Collapse a row again and its carton type shows the folded-in dimension label.
+  </p>
+
+  <div class="heading-wrap">
+    <div class="heading" id="sectionBar">
+      <h2>Carton</h2>
+      <span class="heading-toggle"><i class="fa-solid fa-chevron-down"></i></span>
+    </div>
+  </div>
+
+  <div class="carton-grid" id="grid">
+    <!-- Row 1: channels -->
+    <div></div><div></div><div></div>
+    <div class="channel-name">Online</div>
+    <div class="channel-name">Retail</div>
+
+    <!-- Row 2: column headings -->
+    <div></div><div></div>
+    <div class="col-head">Option</div>
+    <div class="col-head channel"><span class="units-head">Units</span><span>Carton Type</span></div>
+    <div class="col-head channel"><span class="units-head">Units</span><span>Carton Type</span></div>
+
+    <!-- Row 3: select all + bulk fill -->
+    <div class="bulk"></div>
+    <div class="bulk check-cell cell"><input type="checkbox" id="selectAll" title="Select all rows" aria-label="Select all rows"></div>
+    <div class="bulk option"></div>
+    <div class="bulk channel">
+      <input type="text" class="bulk-input units" id="bulkOnlineUnits" aria-label="Fill Online units for selected rows">
+      <select class="bulk-input carton online" id="bulkOnlineCarton" aria-label="Fill Online carton type for selected rows"></select>
+    </div>
+    <div class="bulk channel">
+      <input type="text" class="bulk-input units" id="bulkRetailUnits" aria-label="Fill Retail units for selected rows">
+      <select class="bulk-input carton retail" id="bulkRetailCarton" aria-label="Fill Retail carton type for selected rows"></select>
+    </div>
+
+    <!-- Data rows -->
+    <div class="rows" id="rows"></div>
+  </div>
+
+  <footer>Prototype only — no data is saved or sent anywhere.</footer>
+</div>
+
+<script>
+(function(){
+
+  var CARTON_TYPES = [
+    {"value":"BDCM1","displayText":"BDCM1","weight":695,"length":60,"width":30,"height":40,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"1"},
+    {"value":"Hang BDCM1","displayText":"Hang BDCM1","weight":695,"length":60,"width":30,"height":40,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"B","sortKey":"1"},
+    {"value":"BDCM-NStd","displayText":"BDCM-NStd","weight":0,"length":0,"width":0,"height":0,"isNonStandard":"Y","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"10"},
+    {"value":"Direct Des","displayText":"Direct Des","weight":10,"length":10,"width":10,"height":10,"isNonStandard":"Y","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"11"},
+    {"value":"BDCM2","displayText":"BDCM2","weight":463,"length":40,"width":30,"height":40,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"2"},
+    {"value":"BDCM3","displayText":"BDCM3","weight":595,"length":60,"width":30,"height":20,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"3"},
+    {"value":"BDCM4","displayText":"BDCM4","weight":385,"length":40,"width":30,"height":20,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"4"},
+    {"value":"BDCM 6","displayText":"BDCM 6","weight":699,"length":60,"width":30,"height":30,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"5"},
+    {"value":"NSTANDARD","displayText":"NSTANDARD","weight":0,"length":0,"width":0,"height":0,"isNonStandard":"Y","reasonRequired":"Y","hangBoxedFreight":"A","sortKey":"6"},
+    {"value":"Hanging","displayText":"Hanging","weight":0,"length":0,"width":0,"height":0,"isNonStandard":"N","reasonRequired":"N","hangBoxedFreight":"A","sortKey":"7"},
+    {"value":"Refurb Bxd","displayText":"Refurb Bxd","weight":0,"length":0,"width":0,"height":0,"isNonStandard":"Y","reasonRequired":"N","hangBoxedFreight":"B","sortKey":"9"}
+  ];
+  CARTON_TYPES.sort(function(a,b){ return parseInt(a.sortKey,10) - parseInt(b.sortKey,10); });
+
+  function findType(value){
+    for (var i=0;i<CARTON_TYPES.length;i++){ if (CARTON_TYPES[i].value === value) return CARTON_TYPES[i]; }
+    return null;
+  }
+
+  var REASONS = [
+    { "value": 1, "displayText": "Size of Product requires non-standard carton" },
+    { "value": 2, "displayText": "Supplier only uses 1 size of carton" },
+    { "value": 3, "displayText": "Transport requires particular type/size of carton" },
+    { "value": 4, "displayText": "Carton size does not fit picking quantity" },
+    { "value": 5, "displayText": "Contents are breakable/fragile" },
+    { "value": 6, "displayText": "Product too heavy for standard carton" },
+    { "value": 7, "displayText": "This item is planned refurb." },
+    { "value": 8, "displayText": "Planned Retail Only Line" }
+  ];
+
+  // dimension field mapping used throughout: Height <- height, Width <- width, Depth <- length, Weight <- weight
+  var DIM_FIELDS = [
+    { key:'height', name:'Height', unit:'cm' },
+    { key:'width',  name:'Width',  unit:'cm' },
+    { key:'length', name:'Depth',  unit:'cm' },
+    { key:'weight', name:'Weight', unit:'kg' }
+  ];
+
+  function isNonStandard(type){ return !!type && type.isNonStandard === 'Y'; }
+
+  // Standard cartons take their size from the carton type; non-standard ones are keyed in per row.
+  function dimsFor(ch){
+    var t = findType(ch.carton);
+    if (isNonStandard(t) && ch.dims) return ch.dims;
+    return t ? { height:t.height, width:t.width, length:t.length, weight:t.weight }
+             : { height:0, width:0, length:0, weight:0 };
+  }
+
+  // Choosing a non-standard type opens the row so its dimensions (and reason) can be keyed in.
+  function setCarton(row, section, value){
+    var ch = row[section];
+    var t = findType(value);
+    ch.carton = value;
+    ch.dims = isNonStandard(t) ? { height:t.height, width:t.width, length:t.length, weight:t.weight } : null;
+    ch.reason = '';
+    if (isNonStandard(t)) row.expanded = true;
+  }
+
+  function foldedLabel(type, d){
+    return type.displayText + ' - ' + d.height + 'cm x ' + d.width + 'cm x ' + d.length + 'cm ' + d.weight + 'kg';
+  }
+
+  var state = {
+    rows: [
+      { id:'01-S', label:'01 - S', selected:false, expanded:false,
+        online:{ units:30, carton:'BDCM1' }, retail:{ units:30, carton:'BDCM1' } },
+      { id:'02-M', label:'02 - M', selected:false, expanded:false,
+        online:{ units:30, carton:'BDCM1' }, retail:{ units:30, carton:'BDCM1' } },
+      { id:'03-L', label:'03 - L', selected:false, expanded:false,
+        online:{ units:30, carton:'BDCM1' }, retail:{ units:30, carton:'BDCM1' } }
+    ]
+  };
+
+  function rowById(id){
+    for (var i=0;i<state.rows.length;i++){ if (state.rows[i].id === id) return state.rows[i]; }
+    return null;
+  }
+
+  function buildOptions(ch, expanded){
+    var selectedValue = ch.carton;
+    var html = '';
+    for (var i=0;i<CARTON_TYPES.length;i++){
+      var t = CARTON_TYPES[i];
+      var isSel = (t.value === selectedValue);
+      var text = (isSel && !expanded) ? foldedLabel(t, dimsFor(ch)) : t.displayText;
+      html += '<option value="'+t.value+'"'+(isSel?' selected':'')+'>'+text+'</option>';
+    }
+    return html;
+  }
+
+  function channelCellHtml(row, section){
+    var ch = row[section];
+    var name = section === 'online' ? 'Online' : 'Retail';
+    var h = '<div class="cell channel-cell '+section+'">';
+    h += '<div class="num">';
+    h +=   '<input type="number" min="0" class="units-input" data-section="'+section+'" data-id="'+row.id+'" value="'+ch.units+'" aria-label="'+name+' units, '+row.label+'">';
+    h +=   '<button type="button" class="stepper" data-section="'+section+'" data-id="'+row.id+'" tabindex="-1" title="Top half adds one, bottom half takes one off"><img src="assets/chevrons-up-down.svg" width="16" height="16" alt=""></button>';
+    h += '</div>';
+    h += '<select class="dropdown carton-select" data-section="'+section+'" data-id="'+row.id+'" aria-label="'+name+' carton type, '+row.label+'">'+buildOptions(ch, row.expanded)+'</select>';
+    h += '</div>';
+    return h;
+  }
+
+  function render(){
+    var html = '';
+
+    state.rows.forEach(function(row){
+      html += '<div class="cell chev-cell"><button type="button" class="chev-btn'+(row.expanded?' open':'')+'" data-action="chevron" data-id="'+row.id+'" title="'+(row.expanded?'Hide':'Show')+' dimensions" aria-expanded="'+row.expanded+'"><img src="assets/chevron-down.svg" width="16" height="16" alt=""></button></div>';
+      html += '<div class="cell check-cell"><input type="checkbox" class="row-check" data-id="'+row.id+'" '+(row.selected?'checked':'')+' aria-label="Select '+row.label+'"></div>';
+      html += '<div class="cell option-cell">'+row.label+'</div>';
+      html += channelCellHtml(row, 'online');
+      html += channelCellHtml(row, 'retail');
+
+      if (row.expanded){
+        html += '<div class="dims-spacer"></div>';
+        html += dimsHtml(row, 'online');
+        html += dimsHtml(row, 'retail');
+      }
+    });
+
+    document.getElementById('rows').innerHTML = html;
+    syncSelectAll();
+  }
+
+  function dimsHtml(row, section){
+    var ch = row[section];
+    var type = findType(ch.carton);
+    var editable = isNonStandard(type);
+    var d = dimsFor(ch);
+    var channel = section === 'online' ? 'Online' : 'Retail';
+    var h = '<div class="dims '+section+'"><div class="dims-fields">';
+    DIM_FIELDS.forEach(function(f){
+      var fid = 'dim-'+row.id+'-'+section+'-'+f.key;
+      var aria = channel+' '+f.name.toLowerCase()+' ('+f.unit+'), '+row.label;
+      h += '<div class="dim-field"><label for="'+fid+'">'+f.name+' <i>'+f.unit+'</i></label>';
+      if (editable){
+        h += '<div class="num">';
+        h +=   '<input type="number" min="0" id="'+fid+'" class="dim-input" data-id="'+row.id+'" data-section="'+section+'" data-dim="'+f.key+'" value="'+d[f.key]+'" aria-label="'+aria+'">';
+        h +=   '<button type="button" class="stepper" data-id="'+row.id+'" data-section="'+section+'" data-dim="'+f.key+'" tabindex="-1" title="Top half adds one, bottom half takes one off"><img src="assets/chevrons-up-down.svg" width="16" height="16" alt=""></button>';
+        h += '</div>';
+      } else {
+        h += '<input type="text" id="'+fid+'" class="ro" value="'+d[f.key]+'" readonly aria-label="'+aria+'">';
+      }
+      h += '</div>';
+    });
+    h += '</div>';
+    if (editable && type.reasonRequired === 'Y'){
+      var rid = 'reason-'+row.id+'-'+section;
+      h += '<div class="reason-field"><label for="'+rid+'">Reason</label>';
+      h += '<select id="'+rid+'" class="dropdown reason-select'+(ch.reason?'':' empty')+'" data-id="'+row.id+'" data-section="'+section+'">';
+      h += '<option value=""'+(ch.reason?'':' selected')+'>Select a reason</option>';
+      REASONS.forEach(function(r){
+        // ch.reason holds the select's value, which is always a string
+        h += '<option value="'+r.value+'"'+(ch.reason===String(r.value)?' selected':'')+'>'+r.displayText+'</option>';
+      });
+      h += '</select></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  // ---- Row events (delegated; rows are re-rendered) ----
+  var rowsEl = document.getElementById('rows');
+
+  rowsEl.addEventListener('click', function(e){
+    var chev = e.target.closest('[data-action="chevron"]');
+    if (chev){
+      var row = rowById(chev.getAttribute('data-id'));
+      row.expanded = !row.expanded;
+      render();
+      return;
+    }
+    var step = e.target.closest('.stepper');
+    if (step){
+      var r = rowById(step.getAttribute('data-id'));
+      var section = step.getAttribute('data-section');
+      var rect = step.getBoundingClientRect();
+      var up = (e.clientY - rect.top) < rect.height / 2;
+      var delta = up ? 1 : -1;
+      var dim = step.getAttribute('data-dim');
+      if (dim){
+        var d = r[section].dims;
+        d[dim] = Math.max(0, d[dim] + delta);
+      } else {
+        r[section].units = Math.max(0, r[section].units + delta);
+      }
+      render();
+    }
+  });
+
+  rowsEl.addEventListener('change', function(e){
+    var el = e.target;
+    var row = rowById(el.getAttribute('data-id'));
+    if (!row) return;
+    var section = el.getAttribute('data-section');
+
+    if (el.classList.contains('row-check')){
+      row.selected = el.checked;
+      syncSelectAll();
+    } else if (el.classList.contains('units-input')){
+      var v = parseInt(el.value, 10);
+      if (isNaN(v) || v < 0) v = 0;
+      row[section].units = v;
+      render();
+    } else if (el.classList.contains('carton-select')){
+      setCarton(row, section, el.value);
+      render();
+    } else if (el.classList.contains('dim-input')){
+      var n = parseInt(el.value, 10);
+      if (isNaN(n) || n < 0) n = 0;
+      row[section].dims[el.getAttribute('data-dim')] = n;
+      render();
+    } else if (el.classList.contains('reason-select')){
+      row[section].reason = el.value;
+      el.classList.toggle('empty', !el.value);
+    }
+  });
+
+  function syncSelectAll(){
+    var all = state.rows;
+    var selectedCount = all.filter(function(r){ return r.selected; }).length;
+    var box = document.getElementById('selectAll');
+    box.checked = selectedCount === all.length && all.length > 0;
+    box.indeterminate = selectedCount > 0 && selectedCount < all.length;
+  }
+
+  function flash(el, ok){
+    el.classList.remove('flash-ok','flash-bad');
+    void el.offsetWidth;
+    el.classList.add(ok ? 'flash-ok' : 'flash-bad');
+  }
+
+  // header select-all checkbox
+  document.getElementById('selectAll').addEventListener('change', function(){
+    var checked = this.checked;
+    state.rows.forEach(function(r){ r.selected = checked; });
+    render();
+  });
+
+  // bulk-fill: units columns. Applies on every keystroke; clearing the box leaves the rows as
+  // they are. render() only redraws the data rows, so the box keeps focus while typing.
+  function bindBulkUnits(id, section){
+    document.getElementById(id).addEventListener('input', function(){
+      var raw = this.value.trim();
+      if (raw === '') return;
+      var v = parseInt(raw, 10);
+      var selected = state.rows.filter(function(r){ return r.selected; });
+      if (!/^\d+$/.test(raw) || selected.length === 0){
+        flash(this, false);
+        return;
+      }
+      selected.forEach(function(r){ r[section].units = v; });
+      render();
+    });
+  }
+  bindBulkUnits('bulkOnlineUnits', 'online');
+  bindBulkUnits('bulkRetailUnits', 'retail');
+
+  // bulk-fill: carton type columns. Picking a type applies it to the selected rows, then the
+  // dropdown goes back to blank so the same type can be applied again to a new selection.
+  function bindBulkCarton(id, section){
+    var el = document.getElementById(id);
+    var html = '<option value="" selected></option>';
+    CARTON_TYPES.forEach(function(t){ html += '<option value="'+t.value+'">'+t.displayText+'</option>'; });
+    el.innerHTML = html;
+
+    el.addEventListener('change', function(){
+      var value = this.value;
+      var selected = state.rows.filter(function(r){ return r.selected; });
+      this.value = '';
+      if (!value || selected.length === 0){
+        flash(this, false);
+        return;
+      }
+      selected.forEach(function(r){ setCarton(r, section, value); });
+      flash(this, true);
+      render();
+    });
+  }
+  bindBulkCarton('bulkOnlineCarton', 'online');
+  bindBulkCarton('bulkRetailCarton', 'retail');
+
+  // section collapse
+  document.getElementById('sectionBar').addEventListener('click', function(){
+    var collapsed = document.getElementById('grid').classList.toggle('hidden');
+    this.classList.toggle('collapsed', collapsed);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

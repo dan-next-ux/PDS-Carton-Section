@@ -27,6 +27,7 @@ Each option (`01 - S`, `02 - M`, `03 - L`) has a **Units** value and a **Carton 
 - **Change units.** Type in a row's Units box, or click the up/down icon (top half adds one, bottom half takes one off).
 - **Expand a row.** Click the chevron to show the carton's dimensions (height, width, depth in cm, and weight in kg) under each channel.
 - **Collapsed label.** When a row is collapsed, its carton type dropdown shows the size folded into the label, for example `BDCM1 - 40cm x 30cm x 60cm 695kg`.
+- **Sort by option.** Click the **Option** header. Each click steps through ascending, descending and back to the original order, following the Zendesk Garden sortable header pattern. The highlighted chevron shows the current direction.
 - **Collapse the section.** Click the **Carton** heading.
 
 ### Standard and non-standard cartons
